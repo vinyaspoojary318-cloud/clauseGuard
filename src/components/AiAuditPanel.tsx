@@ -76,9 +76,9 @@ export function AiAuditPanel({ audit, hourlyRate }: AiAuditPanelProps) {
           </span>
           <span
             className="mt-0.5 block break-words text-xs font-semibold text-slate-900"
-            title={audit.matchedDeliverable ?? "None"}
+            title={audit.matchedDeliverable ?? "Unmatched"}
           >
-            {audit.matchedDeliverable ?? "None (Not in Baseline)"}
+            {audit.matchedDeliverable ?? "Unmatched"}
           </span>
         </div>
 
@@ -106,7 +106,7 @@ export function AiAuditPanel({ audit, hourlyRate }: AiAuditPanelProps) {
       </div>
 
       <p className="text-xs leading-relaxed text-slate-700">
-        <span className="font-semibold text-slate-900">Audit Reasoning: </span>
+        <span className="font-semibold text-slate-900">Assessment: </span>
         {audit.reasoning}
       </p>
 

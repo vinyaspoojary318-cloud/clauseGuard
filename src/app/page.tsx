@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Filter,
   Loader2,
-  RotateCcw,
   Sparkles,
   Trash2,
   X,
@@ -29,7 +28,6 @@ export default function ScopeAuditorPage() {
     clearError,
     auditRequest,
     deleteRequest,
-    resetDemoData,
   } = useProjects();
 
   const [statusFilter, setStatusFilter] = useState<
@@ -50,19 +48,9 @@ export default function ScopeAuditorPage() {
             Scope Auditor
           </h1>
           <p className="text-sm text-slate-500">
-            Review incoming client requests against your signed Statement of
-            Work.
+            Monitor client requests against contracted deliverables.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={resetDemoData}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          Restore Defaults
-        </button>
       </div>
 
       {error && (

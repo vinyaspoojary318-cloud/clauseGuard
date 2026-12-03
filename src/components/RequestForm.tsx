@@ -98,13 +98,6 @@ export function RequestForm() {
         <h2 className="text-base font-semibold text-slate-900">
           Log &amp; Audit Request
         </h2>
-        <p className="text-xs text-slate-500">
-          Capture an incoming client ask and audit it against{" "}
-          <span className="font-medium text-slate-700">
-            {activeProject?.clientName ?? "the selected project"}
-          </span>
-          {activeProject?.clientName?.endsWith(".") ? "" : "."}
-        </p>
       </div>
 
       <div className="space-y-3.5">
@@ -143,7 +136,7 @@ export function RequestForm() {
             <input
               id="req-requester"
               type="text"
-              placeholder="e.g. Sarah Kim (PM)"
+              placeholder="Stakeholder name"
               value={requesterName}
               onChange={(e) => setRequesterName(e.target.value)}
               className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
@@ -188,7 +181,7 @@ export function RequestForm() {
           <input
             id="req-title"
             type="text"
-            placeholder="e.g. Add multi-currency checkout & NetSuite sync"
+            placeholder="Short request title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
@@ -210,7 +203,7 @@ export function RequestForm() {
           <textarea
             id="req-message"
             rows={3}
-            placeholder="Paste the client message or meeting note..."
+            placeholder="Enter request details..."
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
@@ -227,7 +220,7 @@ export function RequestForm() {
             onChange={(e) => setRunAiOnSubmit(e.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
           />
-          <span>Automatically run scope audit on submit</span>
+          <span>Auto-audit on submit</span>
         </label>
 
         {feedback && (
