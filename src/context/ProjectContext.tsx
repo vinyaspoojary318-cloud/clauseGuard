@@ -5,9 +5,11 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import {
+  ChangeOrderStatus,
   ClientRequest,
   ScopeAuditResult,
   SeedProject,
@@ -24,6 +26,12 @@ export interface NewProjectInput {
   baselineDeliverables: string[];
 }
 
+export interface UpdateProjectInput {
+  hourlyRate?: number;
+  includedRevisions?: number;
+  baselineDeliverables?: string[];
+}
+
 export interface NewRequestInput {
   projectId: string;
   requesterName: string;
@@ -37,13 +45,20 @@ interface ProjectContextValue {
   activeProjectId: string;
   setActiveProjectId: (id: string) => void;
   activeProject: SeedProject | null;
+  hydrated: boolean;
   auditingRequestId: string | null;
   error: string | null;
   clearError: () => void;
   addProject: (input: NewProjectInput) => SeedProject;
+  updateProject: (projectId: string, updates: UpdateProjectInput) => void;
   deleteProject: (projectId: string) => void;
   addRequest: (input: NewRequestInput) => ClientRequest;
   deleteRequest: (projectId: string, requestId: string) => void;
+  updateChangeOrderStatus: (
+    projectId: string,
+    requestId: string,
+    status: ChangeOrderStatus
+  ) => void;
   auditRequest: (
     projectId: string,
     requestId: string
@@ -55,96 +70,157 @@ const ProjectContext = createContext<ProjectContextValue | undefined>(
   undefined
 );
 
-function loadInitialProjects(): SeedProject[] {
-  if (typeof window === "undefined") {
-    return structuredClone(seedProjects);
-  }
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch {
-    // Fall back to seed data if localStorage is unavailable or corrupted
-  }
-  return structuredClone(seedProjects);
+function normalizeProject(raw: SeedProject): SeedProject {
+  return {
+    id: raw.id || `proj-${Date.now()}`,
+    clientName: raw.clientName || "Untitled Client",
+    projectName: raw.projectName || "Untitled Engagement",
+    hourlyRate: Number(raw.hourlyRate) > 0 ? Number(raw.hourlyRate) : 150,
+    includedRevisions:
+      Number(raw.includedRevisions) >= 0 ? Number(raw.includedRevisions) : 2,
+    baselineDeliverables: Array.isArray(raw.baselineDeliverables)
+      ? raw.baselineDeliverables
+      : [],
+    requests: Array.isArray(raw.requests)
+      ? raw.requests.map((r) => ({
+          ...r,
+          changeOrderStatus: r.changeOrderStatus ?? "Draft",
+        }))
+      : [],
+  };
 }
 
 export function ProjectProvider({ children }: { children: React.ReactNode }) {
-  const [projects, setProjects] = useState<SeedProject[]>(loadInitialProjects);
+  // Always initialize with seedProjects on SSR & initial client render to prevent hydration mismatch.
+  const [projects, setProjects] = useState<SeedProject[]>(() =>
+    structuredClone(seedProjects).map(normalizeProject)
+  );
   const [activeProjectId, setActiveProjectId] = useState<string>(
     () => seedProjects[0]?.id ?? ""
   );
+  const [hydrated, setHydrated] = useState<boolean>(false);
   const [auditingRequestId, setAuditingRequestId] = useState<string | null>(
     null
   );
   const [error, setError] = useState<string | null>(null);
 
+  // Keep a synchronous ref so sequential actions (e.g. addRequest -> auditRequest) never read stale state.
+  const projectsRef = useRef<SeedProject[]>(projects);
+
+  const commitProjects = useCallback(
+    (updater: (prev: SeedProject[]) => SeedProject[]) => {
+      const next = updater(projectsRef.current);
+      projectsRef.current = next;
+      setProjects(next);
+      return next;
+    },
+    []
+  );
+
+  // Hydrate from localStorage on client mount after initial SSR-matched render.
   useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const normalized = parsed.map(normalizeProject);
+            projectsRef.current = normalized;
+            setProjects(normalized);
+            setActiveProjectId(normalized[0]?.id ?? "");
+          }
+        }
+      } catch {
+        // Ignore corrupted or blocked localStorage
+      } finally {
+        setHydrated(true);
+      }
+    });
+  }, []);
+
+  // Persist changes to localStorage only after client hydration completes.
+  useEffect(() => {
+    if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
     } catch {
       // Ignore storage quota errors
     }
-  }, [projects]);
+  }, [projects, hydrated]);
 
   const activeProject =
     projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
 
   const clearError = useCallback(() => setError(null), []);
 
-  const addProject = useCallback((input: NewProjectInput): SeedProject => {
-    const created: SeedProject = {
-      id: `proj-${Date.now()}`,
-      clientName: input.clientName.trim(),
-      projectName: input.projectName.trim(),
-      hourlyRate: input.hourlyRate,
-      includedRevisions: input.includedRevisions,
-      baselineDeliverables: input.baselineDeliverables,
-      requests: [],
-    };
-    setProjects((prev) => [created, ...prev]);
-    setActiveProjectId(created.id);
-    return created;
-  }, []);
+  const addProject = useCallback(
+    (input: NewProjectInput): SeedProject => {
+      const created: SeedProject = {
+        id: `proj-${Date.now()}`,
+        clientName: input.clientName.trim(),
+        projectName: input.projectName.trim(),
+        hourlyRate: input.hourlyRate,
+        includedRevisions: input.includedRevisions,
+        baselineDeliverables: input.baselineDeliverables,
+        requests: [],
+      };
+      commitProjects((prev) => [created, ...prev]);
+      setActiveProjectId(created.id);
+      return created;
+    },
+    [commitProjects]
+  );
 
-  const deleteProject = useCallback((projectId: string) => {
-    setProjects((prev) => {
-      const next = prev.filter((p) => p.id !== projectId);
-      setActiveProjectId((curr) =>
-        curr === projectId ? (next[0]?.id ?? "") : curr
+  const updateProject = useCallback(
+    (projectId: string, updates: UpdateProjectInput) => {
+      commitProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? { ...p, ...updates } : p))
       );
-      return next;
-    });
-  }, []);
+    },
+    [commitProjects]
+  );
 
-  const addRequest = useCallback((input: NewRequestInput): ClientRequest => {
-    const newReq: ClientRequest = {
-      id: `req-${Date.now()}`,
-      requesterName: input.requesterName.trim(),
-      channel: input.channel,
-      title: input.title.trim(),
-      message: input.message.trim(),
-      createdAt: new Date().toISOString(),
-      audit: null,
-    };
+  const deleteProject = useCallback(
+    (projectId: string) => {
+      const next = commitProjects((prev) =>
+        prev.filter((p) => p.id !== projectId)
+      );
+      if (activeProjectId === projectId) {
+        setActiveProjectId(next[0]?.id ?? "");
+      }
+    },
+    [activeProjectId, commitProjects]
+  );
 
-    setProjects((prev) =>
-      prev.map((proj) =>
-        proj.id === input.projectId
-          ? { ...proj, requests: [newReq, ...proj.requests] }
-          : proj
-      )
-    );
-    return newReq;
-  }, []);
+  const addRequest = useCallback(
+    (input: NewRequestInput): ClientRequest => {
+      const newReq: ClientRequest = {
+        id: `req-${Date.now()}`,
+        requesterName: input.requesterName.trim(),
+        channel: input.channel,
+        title: input.title.trim(),
+        message: input.message.trim(),
+        createdAt: new Date().toISOString(),
+        audit: null,
+        changeOrderStatus: "Draft",
+      };
+
+      commitProjects((prev) =>
+        prev.map((proj) =>
+          proj.id === input.projectId
+            ? { ...proj, requests: [newReq, ...proj.requests] }
+            : proj
+        )
+      );
+      return newReq;
+    },
+    [commitProjects]
+  );
 
   const deleteRequest = useCallback(
     (projectId: string, requestId: string) => {
-      setProjects((prev) =>
+      commitProjects((prev) =>
         prev.map((proj) =>
           proj.id === projectId
             ? {
@@ -155,7 +231,25 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
         )
       );
     },
-    []
+    [commitProjects]
+  );
+
+  const updateChangeOrderStatus = useCallback(
+    (projectId: string, requestId: string, status: ChangeOrderStatus) => {
+      commitProjects((prev) =>
+        prev.map((proj) =>
+          proj.id === projectId
+            ? {
+                ...proj,
+                requests: proj.requests.map((r) =>
+                  r.id === requestId ? { ...r, changeOrderStatus: status } : r
+                ),
+              }
+            : proj
+        )
+      );
+    },
+    [commitProjects]
   );
 
   const auditRequest = useCallback(
@@ -163,7 +257,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
       projectId: string,
       requestId: string
     ): Promise<ScopeAuditResult | null> => {
-      const project = projects.find((p) => p.id === projectId);
+      const project = projectsRef.current.find((p) => p.id === projectId);
       const req = project?.requests.find((r) => r.id === requestId);
       if (!project || !req) {
         setError("Project or client request could not be found.");
@@ -188,27 +282,36 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
           }),
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(data.error || "Scope audit request failed.");
+          throw new Error(
+            data.error || `Scope audit failed with status ${res.status}.`
+          );
         }
 
         const auditResult: ScopeAuditResult = {
           status: data.status,
-          confidenceScore: data.confidenceScore,
-          matchedDeliverable: data.matchedDeliverable,
-          estimatedExtraHours: data.estimatedExtraHours,
-          reasoning: data.reasoning,
-          changeOrderDraft: data.changeOrderDraft,
+          confidenceScore: Number(data.confidenceScore) || 85,
+          matchedDeliverable: data.matchedDeliverable ?? null,
+          estimatedExtraHours: Number(data.estimatedExtraHours) || 0,
+          reasoning:
+            data.reasoning || "Evaluated against baseline deliverables.",
+          changeOrderDraft: data.changeOrderDraft || "",
         };
 
-        setProjects((prev) =>
+        commitProjects((prev) =>
           prev.map((p) =>
             p.id === projectId
               ? {
                   ...p,
                   requests: p.requests.map((r) =>
-                    r.id === requestId ? { ...r, audit: auditResult } : r
+                    r.id === requestId
+                      ? {
+                          ...r,
+                          audit: auditResult,
+                          changeOrderStatus: r.changeOrderStatus ?? "Draft",
+                        }
+                      : r
                   ),
                 }
               : p
@@ -225,11 +328,12 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
         setAuditingRequestId(null);
       }
     },
-    [projects]
+    [commitProjects]
   );
 
   const resetDemoData = useCallback(() => {
-    const fresh = structuredClone(seedProjects);
+    const fresh = structuredClone(seedProjects).map(normalizeProject);
+    projectsRef.current = fresh;
     setProjects(fresh);
     setActiveProjectId(fresh[0]?.id ?? "");
     setError(null);
@@ -247,13 +351,16 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
         activeProjectId,
         setActiveProjectId,
         activeProject,
+        hydrated,
         auditingRequestId,
         error,
         clearError,
         addProject,
+        updateProject,
         deleteProject,
         addRequest,
         deleteRequest,
+        updateChangeOrderStatus,
         auditRequest,
         resetDemoData,
       }}

@@ -3,37 +3,92 @@ import { NextResponse } from "next/server";
 
 const GROQ_MODEL = "llama-3.3-70b-versatile";
 
+interface AuditPayload {
+  clientName?: string;
+  projectName?: string;
+  hourlyRate?: number;
+  includedRevisions?: number;
+  baselineDeliverables?: unknown;
+  requestTitle?: string;
+  requestMessage?: string;
+}
+
 export async function POST(request: Request) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey || apiKey === "gsk_your_groq_api_key_here") {
     return NextResponse.json(
       {
         error:
-          "GROQ_API_KEY is missing. Add it to .env.local on the server and restart.",
+          "GROQ_API_KEY is missing. Add your key to .env.local on the server and restart the server.",
       },
       { status: 503 }
     );
   }
 
+  let body: AuditPayload;
   try {
-    const body = await request.json();
-    const {
-      clientName,
-      projectName,
-      hourlyRate,
-      includedRevisions,
-      baselineDeliverables,
-      requestTitle,
-      requestMessage,
-    } = body;
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid JSON request body." },
+      { status: 400 }
+    );
+  }
 
-    if (!requestMessage?.trim() || !Array.isArray(baselineDeliverables)) {
-      return NextResponse.json(
-        { error: "requestMessage and baselineDeliverables are required." },
-        { status: 400 }
-      );
-    }
+  const {
+    clientName = "Client",
+    projectName = "Engagement",
+    hourlyRate = 150,
+    includedRevisions = 2,
+    baselineDeliverables,
+    requestTitle = "Client Request",
+    requestMessage,
+  } = body;
 
+  if (
+    typeof requestMessage !== "string" ||
+    requestMessage.trim().length < 5
+  ) {
+    return NextResponse.json(
+      { error: "requestMessage must be a non-empty string (min 5 chars)." },
+      { status: 400 }
+    );
+  }
+
+  if (
+    !Array.isArray(baselineDeliverables) ||
+    baselineDeliverables.length === 0
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "baselineDeliverables must be a non-empty array of SOW deliverables.",
+      },
+      { status: 400 }
+    );
+  }
+
+  const sanitizedDeliverables = baselineDeliverables
+    .filter((d): d is string => typeof d === "string" && d.trim().length > 0)
+    .map((d) => d.trim());
+
+  if (sanitizedDeliverables.length === 0) {
+    return NextResponse.json(
+      { error: "Provide at least one non-empty baseline deliverable." },
+      { status: 400 }
+    );
+  }
+
+  const rate =
+    Number.isFinite(Number(hourlyRate)) && Number(hourlyRate) > 0
+      ? Number(hourlyRate)
+      : 150;
+  const revisions =
+    Number.isFinite(Number(includedRevisions)) && Number(includedRevisions) >= 0
+      ? Number(includedRevisions)
+      : 2;
+
+  try {
     const groq = new Groq({ apiKey });
 
     const systemPrompt = `You are ClauseGuard, a strict B2B Contract & Scope Auditor.
@@ -50,14 +105,14 @@ Return ONLY valid JSON matching this exact schema:
 }`;
 
     const userPrompt = JSON.stringify({
-      clientName,
-      projectName,
-      hourlyRate,
-      includedRevisions,
-      baselineDeliverables,
+      clientName: String(clientName),
+      projectName: String(projectName),
+      hourlyRate: rate,
+      includedRevisions: revisions,
+      baselineDeliverables: sanitizedDeliverables,
       incomingRequest: {
-        title: requestTitle || "Client Request",
-        message: requestMessage,
+        title: String(requestTitle),
+        message: requestMessage.trim(),
       },
     });
 
@@ -74,45 +129,81 @@ Return ONLY valid JSON matching this exact schema:
     const content = completion.choices[0]?.message?.content;
     if (!content) {
       return NextResponse.json(
-        { error: "Groq returned an empty response." },
+        { error: "Groq returned an empty completion." },
         { status: 502 }
       );
     }
 
-    const parsed = JSON.parse(content);
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      return NextResponse.json(
+        { error: "Groq returned malformed JSON. Please retry the audit." },
+        { status: 502 }
+      );
+    }
+
+    const rawStatus = parsed.status;
     const status =
-      parsed.status === "IN_SCOPE" ||
-      parsed.status === "BORDERLINE" ||
-      parsed.status === "OUT_OF_SCOPE"
-        ? parsed.status
+      rawStatus === "IN_SCOPE" ||
+      rawStatus === "BORDERLINE" ||
+      rawStatus === "OUT_OF_SCOPE"
+        ? rawStatus
         : "BORDERLINE";
+
+    const rawHours = Number(parsed.estimatedExtraHours);
+    const estimatedExtraHours =
+      status === "IN_SCOPE"
+        ? 0
+        : Number.isFinite(rawHours) && rawHours > 0
+          ? Math.round(rawHours * 10) / 10
+          : 2;
+
+    const rawConfidence = Number(parsed.confidenceScore);
+    const confidenceScore = Number.isFinite(rawConfidence)
+      ? Math.min(100, Math.max(0, Math.round(rawConfidence)))
+      : 85;
+
+    const matchedDeliverable =
+      typeof parsed.matchedDeliverable === "string" &&
+      parsed.matchedDeliverable.trim().length > 0
+        ? parsed.matchedDeliverable.trim()
+        : null;
+
+    const reasoning =
+      typeof parsed.reasoning === "string" && parsed.reasoning.trim().length > 0
+        ? parsed.reasoning.trim()
+        : "Evaluated against the project's agreed baseline deliverables.";
+
+    const changeOrderDraft =
+      status === "IN_SCOPE"
+        ? ""
+        : typeof parsed.changeOrderDraft === "string" &&
+            parsed.changeOrderDraft.trim().length > 0
+          ? parsed.changeOrderDraft.trim()
+          : `CHANGE ORDER ADDENDUM — ${clientName}\n\nScope Addition: ${requestTitle}\nEstimated Effort: ${estimatedExtraHours} hrs @ $${rate}/hr = $${(estimatedExtraHours * rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD.\nApproval: Reply 'Approved' to authorize this work outside the baseline SOW.`;
 
     return NextResponse.json({
       status,
-      confidenceScore: Math.min(
-        100,
-        Math.max(0, Number(parsed.confidenceScore) || 85)
-      ),
-      matchedDeliverable:
-        typeof parsed.matchedDeliverable === "string"
-          ? parsed.matchedDeliverable
-          : null,
-      estimatedExtraHours:
-        status === "IN_SCOPE"
-          ? 0
-          : Math.max(0.5, Number(parsed.estimatedExtraHours) || 2),
-      reasoning:
-        typeof parsed.reasoning === "string"
-          ? parsed.reasoning
-          : "Evaluated against project baseline deliverables.",
-      changeOrderDraft:
-        status === "IN_SCOPE"
-          ? ""
-          : typeof parsed.changeOrderDraft === "string"
-            ? parsed.changeOrderDraft
-            : "",
+      confidenceScore,
+      matchedDeliverable,
+      estimatedExtraHours,
+      reasoning,
+      changeOrderDraft,
     });
   } catch (err) {
+    if (err instanceof Groq.APIError) {
+      const status = err.status || 502;
+      const message =
+        status === 401
+          ? "Groq API authentication failed. Verify GROQ_API_KEY in .env.local."
+          : status === 429
+            ? "Groq API rate limit reached. Please wait a moment and try again."
+            : `Groq API error (${status}): ${err.message}`;
+      return NextResponse.json({ error: message }, { status });
+    }
+
     const message =
       err instanceof Error ? err.message : "Failed to audit scope with Groq.";
     return NextResponse.json({ error: message }, { status: 500 });

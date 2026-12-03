@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
+  ArrowRight,
   Filter,
   Loader2,
   RotateCcw,
@@ -48,8 +50,8 @@ export default function ScopeAuditorPage() {
             Scope Auditor Workspace
           </h1>
           <p className="text-sm text-slate-500">
-            Compare incoming client messages against baseline deliverables and
-            generate grounded change orders with Groq AI.
+            Audit incoming client requests against your signed SOW and draft
+            change orders with Groq AI.
           </p>
         </div>
 
@@ -86,49 +88,44 @@ export default function ScopeAuditorPage() {
       <SummaryMetrics />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-4">
+        <div className="min-w-0 space-y-4 lg:col-span-4">
           <RequestForm />
 
           {activeProject && (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Baseline Deliverables
-                </h3>
-                <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs shadow-xs">
+              <div className="min-w-0">
+                <span className="block font-semibold text-slate-900">
+                  {activeProject.baselineDeliverables.length} SOW Deliverables
+                </span>
+                <span className="block truncate text-slate-500">
+                  ${activeProject.hourlyRate}/hr •{" "}
                   {activeProject.includedRevisions} revisions incl.
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {activeProject.clientName} • ${activeProject.hourlyRate}/hr
-              </p>
-              <ul className="mt-3 space-y-2">
-                {activeProject.baselineDeliverables.map((item) => (
-                  <li
-                    key={item}
-                    className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700"
-                  >
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <Link
+                href="/sows"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-800 hover:bg-slate-200"
+              >
+                Edit SOW
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           )}
         </div>
 
-        <div className="space-y-4 lg:col-span-8">
+        <div className="min-w-0 space-y-4 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
               <Filter className="h-4 w-4" />
-              <span>Project &amp; Status:</span>
+              <span>Filter Queue:</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <select
                 value={activeProject?.id ?? activeProjectId}
                 onChange={(e) => setActiveProjectId(e.target.value)}
                 aria-label="Select project"
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+                className="max-w-full min-w-0 truncate rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -158,8 +155,8 @@ export default function ScopeAuditorPage() {
 
           {!activeProject || visibleRequests.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              No requests match the selected filter. Log a new client message or
-              switch engagements.
+              No requests match the selected filter. Log a new client message on
+              the left or switch engagements.
             </div>
           ) : (
             <div className="space-y-4">
@@ -168,10 +165,10 @@ export default function ScopeAuditorPage() {
                 return (
                   <article
                     key={req.id}
-                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                           <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
                             {req.channel}
@@ -189,12 +186,12 @@ export default function ScopeAuditorPage() {
                             )}
                           </span>
                         </div>
-                        <h3 className="text-base font-semibold text-slate-900">
+                        <h3 className="break-words text-base font-semibold text-slate-900">
                           {req.title}
                         </h3>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <button
                           type="button"
                           disabled={isAuditing}

@@ -13,9 +13,14 @@ interface FormErrors {
 }
 
 export function RequestForm() {
-  const { projects, activeProjectId, addRequest, auditRequest } = useProjects();
+  const {
+    projects,
+    activeProject,
+    setActiveProjectId,
+    addRequest,
+    auditRequest,
+  } = useProjects();
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [requesterName, setRequesterName] = useState<string>("");
   const [channel, setChannel] = useState<ClientRequest["channel"]>("Slack");
   const [title, setTitle] = useState<string>("");
@@ -25,19 +30,18 @@ export function RequestForm() {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const effectiveProjectId =
-    selectedProjectId || activeProjectId || projects[0]?.id || "";
+  const selectedProjectId = activeProject?.id ?? "";
 
   function validate(): FormErrors {
     const next: FormErrors = {};
-    if (!effectiveProjectId) {
-      next.projectId = "Select an active project.";
+    if (!selectedProjectId) {
+      next.projectId = "Select an active engagement.";
     }
     if (requesterName.trim().length < 2) {
-      next.requesterName = "Enter the client stakeholder's name.";
+      next.requesterName = "Enter the stakeholder's name (min 2 chars).";
     }
     if (title.trim().length < 5) {
-      next.title = "Title must be at least 5 characters.";
+      next.title = "Summary must be at least 5 characters.";
     }
     if (message.trim().length < 20) {
       next.message =
@@ -60,7 +64,7 @@ export function RequestForm() {
     setSubmitting(true);
 
     const created = addRequest({
-      projectId: effectiveProjectId,
+      projectId: selectedProjectId,
       requesterName,
       channel,
       title,
@@ -68,17 +72,19 @@ export function RequestForm() {
     });
 
     if (runAiOnSubmit) {
-      await auditRequest(effectiveProjectId, created.id);
+      const result = await auditRequest(selectedProjectId, created.id);
+      setFeedback(
+        result
+          ? "Request logged and audited against baseline deliverables."
+          : "Request logged. Groq audit failed — see error banner above."
+      );
+    } else {
+      setFeedback("Request logged to the audit queue.");
     }
 
     setRequesterName("");
     setTitle("");
     setMessage("");
-    setFeedback(
-      runAiOnSubmit
-        ? "Request logged and audited against baseline deliverables."
-        : "Request logged to the audit queue."
-    );
     setSubmitting(false);
   }
 
@@ -86,19 +92,23 @@ export function RequestForm() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+      className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
     >
       <div className="mb-4">
         <h2 className="text-base font-semibold text-slate-900">
-          Log Incoming Client Request
+          Log &amp; Audit Request
         </h2>
         <p className="text-xs text-slate-500">
-          Capture Slack, email, or call asks and audit against baseline scope.
+          Capture an incoming client ask and audit it against{" "}
+          <span className="font-medium text-slate-700">
+            {activeProject?.clientName ?? "selected project"}
+          </span>
+          .
         </p>
       </div>
 
       <div className="space-y-3.5">
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="req-project"
             className="mb-1 block text-xs font-medium text-slate-700"
@@ -107,9 +117,9 @@ export function RequestForm() {
           </label>
           <select
             id="req-project"
-            value={effectiveProjectId}
-            onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            value={selectedProjectId}
+            onChange={(e) => setActiveProjectId(e.target.value)}
+            className="w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
           >
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -123,7 +133,7 @@ export function RequestForm() {
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="req-requester"
               className="mb-1 block text-xs font-medium text-slate-700"
@@ -136,7 +146,7 @@ export function RequestForm() {
               placeholder="e.g. Sarah Kim (PM)"
               value={requesterName}
               onChange={(e) => setRequesterName(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
             />
             {errors.requesterName && (
               <p className="mt-1 text-xs text-rose-600">
@@ -145,7 +155,7 @@ export function RequestForm() {
             )}
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="req-channel"
               className="mb-1 block text-xs font-medium text-slate-700"
@@ -158,7 +168,7 @@ export function RequestForm() {
               onChange={(e) =>
                 setChannel(e.target.value as ClientRequest["channel"])
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
             >
               <option value="Slack">Slack</option>
               <option value="Email">Email</option>
@@ -168,7 +178,7 @@ export function RequestForm() {
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="req-title"
             className="mb-1 block text-xs font-medium text-slate-700"
@@ -181,22 +191,22 @@ export function RequestForm() {
             placeholder="e.g. Add multi-currency checkout & NetSuite sync"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
           />
           {errors.title && (
             <p className="mt-1 text-xs text-rose-600">{errors.title}</p>
           )}
         </div>
 
-        <div>
-          <div className="mb-1 flex items-center justify-between">
+        <div className="min-w-0">
+          <div className="mb-1 flex items-center justify-between gap-2">
             <label
               htmlFor="req-message"
               className="block text-xs font-medium text-slate-700"
             >
               Client Message *
             </label>
-            <span className="text-[11px] text-slate-400">
+            <span className="shrink-0 text-[11px] text-slate-400">
               {message.trim().length} chars
             </span>
           </div>
@@ -206,7 +216,7 @@ export function RequestForm() {
             placeholder="Paste the client's exact message..."
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
           />
           {errors.message && (
             <p className="mt-1 text-xs text-rose-600">{errors.message}</p>

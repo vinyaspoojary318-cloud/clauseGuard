@@ -5,6 +5,8 @@ import {
   AlertOctagon,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   HelpCircle,
 } from "lucide-react";
@@ -38,7 +40,9 @@ const STATUS_META: Record<
 
 export function AiAuditPanel({ audit, hourlyRate }: AiAuditPanelProps) {
   const [copied, setCopied] = useState(false);
-  const meta = STATUS_META[audit.status];
+  const [draftOpen, setDraftOpen] = useState(false);
+
+  const meta = STATUS_META[audit.status] ?? STATUS_META.BORDERLINE;
   const StatusIcon = meta.icon;
   const estimatedCost = audit.estimatedExtraHours * hourlyRate;
 
@@ -50,32 +54,35 @@ export function AiAuditPanel({ audit, hourlyRate }: AiAuditPanelProps) {
   }
 
   return (
-    <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+    <div className="mt-3.5 space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide ${meta.badgeClass}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${meta.badgeClass}`}
         >
-          <StatusIcon className="h-3.5 w-3.5" />
+          <StatusIcon className="h-3.5 w-3.5 shrink-0" />
           {meta.label}
         </span>
 
-        <span className="text-xs font-semibold text-slate-600">
+        <span className="text-xs font-medium text-slate-600">
           Confidence:{" "}
           <strong className="text-slate-900">{audit.confidenceScore}%</strong>
         </span>
       </div>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
           <span className="block text-[11px] font-medium text-slate-500">
             Matched Deliverable
           </span>
-          <span className="mt-0.5 block text-xs font-semibold text-slate-900">
+          <span
+            className="mt-0.5 block break-words text-xs font-semibold text-slate-900"
+            title={audit.matchedDeliverable ?? "None"}
+          >
             {audit.matchedDeliverable ?? "None (Not in Baseline)"}
           </span>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
           <span className="block text-[11px] font-medium text-slate-500">
             Estimated Extra Hours
           </span>
@@ -84,9 +91,9 @@ export function AiAuditPanel({ audit, hourlyRate }: AiAuditPanelProps) {
           </span>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+        <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
           <span className="block text-[11px] font-medium text-slate-500">
-            Billable Impact (@ ${hourlyRate}/hr)
+            Billable Impact (${hourlyRate}/hr)
           </span>
           <span className="mt-0.5 block text-sm font-bold text-slate-900">
             $
@@ -98,17 +105,27 @@ export function AiAuditPanel({ audit, hourlyRate }: AiAuditPanelProps) {
         </div>
       </div>
 
-      <div className="text-xs leading-relaxed text-slate-700">
+      <p className="text-xs leading-relaxed text-slate-700">
         <span className="font-semibold text-slate-900">Audit Reasoning: </span>
         {audit.reasoning}
-      </div>
+      </p>
 
       {audit.changeOrderDraft && (
-        <div className="rounded-lg border border-emerald-200 bg-white p-3">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold tracking-wide text-emerald-800 uppercase">
+        <div className="rounded-lg border border-emerald-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setDraftOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-emerald-800 uppercase hover:text-emerald-950"
+            >
+              {draftOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
               Change-Order Addendum Draft
-            </span>
+            </button>
+
             <button
               type="button"
               onClick={handleCopyDraft}
@@ -127,9 +144,12 @@ export function AiAuditPanel({ audit, hourlyRate }: AiAuditPanelProps) {
               )}
             </button>
           </div>
-          <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-700">
-            {audit.changeOrderDraft}
-          </pre>
+
+          {draftOpen && (
+            <pre className="whitespace-pre-wrap border-t border-emerald-100 px-3 py-2.5 font-sans text-xs leading-relaxed text-slate-700">
+              {audit.changeOrderDraft}
+            </pre>
+          )}
         </div>
       )}
     </div>

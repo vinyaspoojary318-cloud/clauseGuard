@@ -7,8 +7,8 @@ import { ShieldCheck, FileText, FolderKanban, Menu, X } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Scope Auditor", icon: ShieldCheck },
-  { href: "/projects", label: "Baseline SOWs", icon: FolderKanban },
-  { href: "/addendums", label: "Change Orders", icon: FileText },
+  { href: "/sows", label: "Baseline SOWs", icon: FolderKanban },
+  { href: "/change-orders", label: "Change Orders", icon: FileText },
 ];
 
 export function Navbar() {

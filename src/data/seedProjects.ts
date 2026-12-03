@@ -1,4 +1,5 @@
 export type AuditStatus = "IN_SCOPE" | "BORDERLINE" | "OUT_OF_SCOPE";
+export type ChangeOrderStatus = "Draft" | "Sent" | "Approved";
 
 export interface ScopeAuditResult {
   status: AuditStatus;
@@ -17,6 +18,7 @@ export interface ClientRequest {
   message: string;
   createdAt: string;
   audit: ScopeAuditResult | null;
+  changeOrderStatus?: ChangeOrderStatus;
 }
 
 export interface SeedProject {
