@@ -101,9 +101,9 @@ export function RequestForm() {
         <p className="text-xs text-slate-500">
           Capture an incoming client ask and audit it against{" "}
           <span className="font-medium text-slate-700">
-            {activeProject?.clientName ?? "selected project"}
+            {activeProject?.clientName ?? "the selected project"}
           </span>
-          .
+          {activeProject?.clientName?.endsWith(".") ? "" : "."}
         </p>
       </div>
 
@@ -119,11 +119,11 @@ export function RequestForm() {
             id="req-project"
             value={selectedProjectId}
             onChange={(e) => setActiveProjectId(e.target.value)}
-            className="w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="w-full min-w-0 truncate rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
           >
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.clientName} — {p.projectName} (${p.hourlyRate}/hr)
+                {p.clientName} — {p.projectName}
               </option>
             ))}
           </select>
@@ -206,14 +206,11 @@ export function RequestForm() {
             >
               Client Message *
             </label>
-            <span className="shrink-0 text-[11px] text-slate-400">
-              {message.trim().length} chars
-            </span>
           </div>
           <textarea
             id="req-message"
             rows={3}
-            placeholder="Paste the client's exact message..."
+            placeholder="Paste the client message or meeting note..."
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
@@ -230,7 +227,7 @@ export function RequestForm() {
             onChange={(e) => setRunAiOnSubmit(e.target.checked)}
             className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
           />
-          <span>Immediately audit scope with Groq AI</span>
+          <span>Automatically run scope audit on submit</span>
         </label>
 
         {feedback && (
@@ -251,10 +248,10 @@ export function RequestForm() {
           )}
           {submitting
             ? runAiOnSubmit
-              ? "Auditing with Groq AI..."
+              ? "Auditing Scope..."
               : "Saving..."
             : runAiOnSubmit
-              ? "Log & Audit with Groq AI"
+              ? "Log & Audit Request"
               : "Log Request"}
         </button>
       </div>

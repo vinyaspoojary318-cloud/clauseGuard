@@ -108,16 +108,16 @@ export default function BaselineSowsPage() {
           Baseline SOWs &amp; Deliverables
         </h1>
         <p className="text-sm text-slate-500">
-          Configure contracted deliverables, hourly rates, and revision limits.
-          Groq AI grounds every scope audit strictly in these items.
+          Manage contracted deliverables, hourly rates, and included revision
+          rounds for each client engagement.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Create New Engagement */}
+        {/* Left on desktop, second on mobile: Create New Engagement */}
         <form
           onSubmit={handleCreate}
-          className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-4"
+          className="order-2 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:order-1 lg:col-span-4"
         >
           <h2 className="text-base font-semibold text-slate-900">
             New Baseline Engagement
@@ -204,8 +204,8 @@ export default function BaselineSowsPage() {
           </button>
         </form>
 
-        {/* Right: Inspect & Edit Active Engagement SOW */}
-        <div className="min-w-0 space-y-4 lg:col-span-8">
+        {/* Right on desktop, first on mobile: Inspect & Edit Active Engagement SOW */}
+        <div className="order-1 min-w-0 space-y-4 lg:order-2 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
             <span className="text-xs font-semibold text-slate-600">
               Editing Engagement:

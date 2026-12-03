@@ -167,7 +167,7 @@ export default function ChangeOrdersPage() {
                 </div>
 
                 {item.audit.changeOrderDraft ? (
-                  <pre className="mt-3 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-700">
+                  <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-700">
                     {item.audit.changeOrderDraft}
                   </pre>
                 ) : (

@@ -47,11 +47,11 @@ export default function ScopeAuditorPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Scope Auditor Workspace
+            Scope Auditor
           </h1>
           <p className="text-sm text-slate-500">
-            Audit incoming client requests against your signed SOW and draft
-            change orders with Groq AI.
+            Review incoming client requests against your signed Statement of
+            Work.
           </p>
         </div>
 
@@ -61,7 +61,7 @@ export default function ScopeAuditorPage() {
           className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          Reset Demo Data
+          Restore Defaults
         </button>
       </div>
 
@@ -207,7 +207,7 @@ export default function ScopeAuditorPage() {
                             ? "Auditing..."
                             : req.audit
                               ? "Re-Audit"
-                              : "Run Groq Audit"}
+                              : "Run Scope Audit"}
                         </button>
 
                         <button

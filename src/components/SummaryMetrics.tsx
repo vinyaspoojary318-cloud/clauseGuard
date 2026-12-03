@@ -38,7 +38,7 @@ export function SummaryMetrics() {
     {
       label: "Pending Scope Audits",
       value: String(pendingCount),
-      sub: "Awaiting Groq AI review",
+      sub: "Awaiting scope review",
       icon: AlertTriangle,
       tone: "text-amber-700 bg-amber-100",
     },
