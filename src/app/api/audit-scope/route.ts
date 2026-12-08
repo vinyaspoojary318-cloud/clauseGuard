@@ -1,5 +1,6 @@
 import Groq from "groq-sdk";
 import { NextResponse } from "next/server";
+import { chunkProjectSOW, retrieveRelevantClauses } from "@/lib/rag/sowRetriever";
 
 const GROQ_MODEL = "llama-3.3-70b-versatile";
 
@@ -91,16 +92,28 @@ export async function POST(request: Request) {
   try {
     const groq = new Groq({ apiKey });
 
+    // RAG Retrieval Step: chunk SOW deliverables/exclusions/policies and retrieve top-K clauses
+    const sowChunks = chunkProjectSOW({
+      baselineDeliverables: sanitizedDeliverables,
+      hourlyRate: rate,
+      includedRevisions: revisions,
+    });
+    const retrievedClauses = retrieveRelevantClauses(
+      `${requestTitle} ${requestMessage}`,
+      sowChunks,
+      5
+    );
+
     const systemPrompt = `You are ClauseGuard, a strict B2B Contract & Scope Auditor.
-Ground your analysis ONLY in the provided project's baselineDeliverables, hourlyRate, and includedRevisions. Do NOT invent deliverables or exclusions that are not listed.
+Ground your analysis ONLY in the retrieved SOW clauses, hourlyRate, and includedRevisions provided below. Do NOT invent deliverables or exclusions that are not listed.
 
 Return ONLY valid JSON matching this exact schema:
 {
   "status": "IN_SCOPE" | "BORDERLINE" | "OUT_OF_SCOPE",
   "confidenceScore": number (0 to 100),
-  "matchedDeliverable": string | null (exact string from baselineDeliverables if matched, or null),
+  "matchedDeliverable": string | null (exact string from retrievedClauses or baselineDeliverables if matched, or null),
   "estimatedExtraHours": number (0 if IN_SCOPE, otherwise realistic hours > 0),
-  "reasoning": string (concise 2-3 sentence explanation explicitly referencing the baselineDeliverables),
+  "reasoning": string (concise 2-3 sentence explanation explicitly referencing the retrieved SOW clauses),
   "changeOrderDraft": string (empty string "" if IN_SCOPE; otherwise a ready-to-send client addendum citing the scope addition, estimatedExtraHours * hourlyRate fee, and approval line)
 }`;
 
@@ -109,6 +122,11 @@ Return ONLY valid JSON matching this exact schema:
       projectName: String(projectName),
       hourlyRate: rate,
       includedRevisions: revisions,
+      retrievedClauses: retrievedClauses.map((c) => ({
+        type: c.type,
+        clause: c.text,
+        relevance: c.score,
+      })),
       baselineDeliverables: sanitizedDeliverables,
       incomingRequest: {
         title: String(requestTitle),
